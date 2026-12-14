@@ -1,0 +1,1391 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>우리 반 아침 보드</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-pastel: #fffbeb;
+      --card-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 4px 10px -2px rgba(15, 23, 42, 0.04);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Noto Sans KR', sans-serif;
+      background: linear-gradient(135deg, #fffbeb 0%, #eff6ff 50%, #fdf2f8 100%);
+      color: #1e293b;
+      overflow-x: hidden;
+    }
+
+    .font-display {
+      font-family: 'Jua', 'Noto Sans KR', sans-serif;
+    }
+
+    .board-card {
+      background: rgba(255, 255, 255, 0.94);
+      border: 2px solid #e2e8f0;
+      border-radius: 1.5rem;
+      box-shadow: var(--card-shadow);
+    }
+
+    @keyframes popScore {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.35) rotate(-3deg); color: #ea580c; }
+      70% { transform: scale(0.92) rotate(2deg); }
+      100% { transform: scale(1); }
+    }
+
+    .score-pop {
+      animation: popScore 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes floatUpParticle {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, 0) scale(0.5);
+      }
+      60% {
+        opacity: 1;
+        transform: translate(calc(-50% + var(--dx, 0px)), -42px) scale(1.2);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(calc(-50% + var(--dx, 0px)), -72px) scale(0.8);
+      }
+    }
+
+    .reward-particle {
+      position: fixed;
+      pointer-events: none;
+      font-size: 2rem;
+      z-index: 9999;
+      animation: floatUpParticle 0.85s ease-out forwards;
+    }
+
+    @keyframes timerFlash {
+      0%, 100% { background-color: #fef2f2; border-color: #ef4444; }
+      50% { background-color: #fee2e2; border-color: #dc2626; transform: scale(1.01); }
+    }
+
+    .timer-alarm-active {
+      animation: timerFlash 0.65s infinite;
+    }
+
+    @keyframes drawBounce {
+      0% { transform: scale(0.7); opacity: 0.4; }
+      60% { transform: scale(1.12); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .draw-animate {
+      animation: drawBounce 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+  </style>
+</head>
+<body class="min-h-screen lg:h-screen flex flex-col p-3 lg:p-4 gap-3">
+  <!-- 상단 헤더 -->
+  <header class="board-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
+    <div class="flex items-center gap-3">
+      <div class="w-11 h-11 rounded-2xl bg-amber-400 text-slate-900 flex items-center justify-center text-2xl font-black shadow-sm">
+        ☀️
+      </div>
+      <div>
+        <h1 class="font-display text-2xl lg:text-3xl text-slate-900 leading-none tracking-tight">
+          우리 반 아침 보드
+        </h1>
+      </div>
+
+      <!-- 메인 탭 전환 -->
+      <nav class="flex items-center gap-1.5 ml-2 bg-slate-100 p-1 rounded-xl">
+        <button
+          id="tabBoardBtn"
+          type="button"
+          onclick="switchTab('board')"
+          class="px-3.5 py-1.5 rounded-lg font-bold text-sm lg:text-base transition bg-amber-400 text-slate-900 shadow-sm"
+        >
+          아침 보드
+        </button>
+        <button
+          id="tabSeatingBtn"
+          type="button"
+          onclick="switchTab('seating')"
+          class="px-3.5 py-1.5 rounded-lg font-bold text-sm lg:text-base transition text-slate-700 hover:bg-white"
+        >
+          자리 바꾸기
+        </button>
+        <button
+          id="tabToolsBtn"
+          type="button"
+          onclick="switchTab('tools')"
+          class="px-3.5 py-1.5 rounded-lg font-bold text-sm lg:text-base transition text-slate-700 hover:bg-white"
+        >
+          뽑기·역할
+        </button>
+      </nav>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button
+        id="openEditModalBtn"
+        type="button"
+        onclick="openEditModal()"
+        class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-black text-sm lg:text-base shadow transition"
+      >
+        ✏️ 입력/수정
+      </button>
+      <button
+        id="resetBoardBtn"
+        type="button"
+        onclick="resetTodayBoard()"
+        class="px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 active:scale-95 text-slate-800 font-bold text-sm lg:text-base transition"
+      >
+        초기화
+      </button>
+      <button
+        id="resetAllDataBtn"
+        type="button"
+        onclick="resetAllStoredData()"
+        class="px-3.5 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 active:scale-95 text-rose-800 font-bold text-sm lg:text-base border border-rose-300 transition"
+      >
+        모두 초기화
+      </button>
+    </div>
+  </header>
+
+  <!-- 안내 토스트/메시지 배너 (alert 대체용) -->
+  <div id="statusToast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-6 py-3 rounded-2xl font-bold text-lg shadow-xl">
+    저장되었습니다!
+  </div>
+
+  <!-- 탭 1: 아침 보드 (3단 그리드) -->
+  <main id="boardView" class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3">
+    <!-- 왼쪽 영역 (약 30% -> 4/12): 오늘 날짜 & 시간표 -->
+    <section class="lg:col-span-4 flex flex-col gap-3 min-h-0">
+      <!-- 오늘 날짜 & 실시간 시계 -->
+      <div class="board-card p-4 bg-gradient-to-br from-sky-50 to-indigo-50 border-sky-200 shrink-0">
+        <div id="todayDateText" class="font-display text-2xl xl:text-3xl text-slate-900 font-bold">
+          2026년 12월 14일 (월)
+        </div>
+        <div class="mt-1 flex items-baseline justify-between">
+          <span class="text-sm font-bold text-sky-700 bg-sky-100 px-2.5 py-0.5 rounded-full">지금 시각</span>
+          <span id="liveClockText" class="font-display text-3xl xl:text-4xl text-indigo-700 tracking-wide">
+            08:30:00
+          </span>
+        </div>
+      </div>
+
+      <!-- 오늘의 시간표 (1~6교시) -->
+      <div class="board-card p-4 flex-1 min-h-0 flex flex-col">
+        <div class="flex items-center justify-between mb-2 shrink-0">
+          <h2 class="font-display text-2xl text-slate-900">📅 오늘의 시간표</h2>
+          <span class="text-xs font-bold text-slate-500">클릭해서 바로 수정</span>
+        </div>
+        <div id="timetableList" class="flex-1 grid grid-cols-1 gap-2 min-h-0">
+          <!-- JS 렌더링 -->
+        </div>
+      </div>
+    </section>
+
+    <!-- 가운데 영역 (약 40% -> 4/12): 한 줄 알림, 준비물, 숙제 -->
+    <section class="lg:col-span-4 flex flex-col gap-3 min-h-0">
+      <!-- 선생님 한 줄 알림 배너 -->
+      <div class="board-card p-4 bg-gradient-to-r from-amber-100 via-yellow-100 to-orange-100 border-amber-300 shrink-0">
+        <div class="text-sm font-black text-amber-900 mb-1">📢 선생님 한 줄 알림</div>
+        <div
+          id="noticeBannerText"
+          onclick="openEditModal('notice')"
+          class="font-display text-2xl xl:text-3xl text-slate-900 leading-snug cursor-pointer hover:underline"
+        >
+          바른 자세로 앉아 아침 독서를 시작해요!
+        </div>
+      </div>
+
+      <!-- 오늘의 준비물 -->
+      <div class="board-card p-4 flex-1 min-h-0 flex flex-col bg-emerald-50/50 border-emerald-200">
+        <div class="flex items-center justify-between mb-2 shrink-0">
+          <h2 class="font-display text-2xl text-emerald-950">🎒 오늘의 준비물</h2>
+          <button
+            type="button"
+            onclick="openEditModal('supplies')"
+            class="text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-900 hover:bg-emerald-200"
+          >
+            수정
+          </button>
+        </div>
+        <ul id="suppliesList" class="flex-1 overflow-y-auto space-y-2 pr-1">
+          <!-- JS 렌더링 -->
+        </ul>
+      </div>
+
+      <!-- 오늘의 숙제 -->
+      <div class="board-card p-4 flex-1 min-h-0 flex flex-col bg-rose-50/50 border-rose-200">
+        <div class="flex items-center justify-between mb-2 shrink-0">
+          <h2 class="font-display text-2xl text-rose-950">✏️ 오늘의 숙제</h2>
+          <button
+            type="button"
+            onclick="openEditModal('homework')"
+            class="text-xs font-bold px-2.5 py-1 rounded-lg bg-rose-100 text-rose-900 hover:bg-rose-200"
+          >
+            수정
+          </button>
+        </div>
+        <ul id="homeworkList" class="flex-1 overflow-y-auto space-y-2 pr-1">
+          <!-- JS 렌더링 -->
+        </ul>
+      </div>
+    </section>
+
+    <!-- 오른쪽 영역 (약 30% -> 4/12, 상/하 분할): 수업 타이머 & 모둠 점수판 -->
+    <section class="lg:col-span-4 flex flex-col gap-3 min-h-0">
+      <!-- 오른쪽 위: 수업 타이머 -->
+      <div id="timerCard" class="board-card p-4 flex flex-col justify-between shrink-0 bg-violet-50/60 border-violet-200">
+        <div class="flex items-center justify-between">
+          <h2 class="font-display text-2xl text-violet-950">⏱️ 수업 타이머</h2>
+          <span id="timerStatusLabel" class="text-xs font-black px-2.5 py-1 rounded-full bg-violet-200 text-violet-900">
+            대기 중
+          </span>
+        </div>
+
+        <div class="my-2 text-center">
+          <div id="timerDisplay" class="font-display text-5xl xl:text-6xl font-bold text-slate-900 tracking-wider">
+            05:00
+          </div>
+          <div class="w-full h-3 bg-violet-200/80 rounded-full overflow-hidden mt-2">
+            <div id="timerProgressBar" class="h-full bg-violet-600 transition-all duration-300" style="width: 100%;"></div>
+          </div>
+        </div>
+
+        <!-- 프리셋 & 제어 버튼 -->
+        <div class="grid grid-cols-4 gap-1.5 mb-2">
+          <button type="button" onclick="setTimerPreset(60)" class="py-1.5 rounded-xl bg-white hover:bg-violet-100 border border-violet-300 font-black text-base text-violet-950 active:scale-95">
+            1분
+          </button>
+          <button type="button" onclick="setTimerPreset(180)" class="py-1.5 rounded-xl bg-white hover:bg-violet-100 border border-violet-300 font-black text-base text-violet-950 active:scale-95">
+            3분
+          </button>
+          <button type="button" onclick="setTimerPreset(300)" class="py-1.5 rounded-xl bg-white hover:bg-violet-100 border border-violet-300 font-black text-base text-violet-950 active:scale-95">
+            5분
+          </button>
+          <button type="button" onclick="setTimerPreset(600)" class="py-1.5 rounded-xl bg-white hover:bg-violet-100 border border-violet-300 font-black text-base text-violet-950 active:scale-95">
+            10분
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            id="timerToggleBtn"
+            type="button"
+            onclick="toggleTimer()"
+            class="py-2 rounded-xl bg-violet-600 hover:bg-violet-700 active:scale-95 text-white font-black text-lg shadow"
+          >
+            시작
+          </button>
+          <button
+            type="button"
+            onclick="resetTimer()"
+            class="py-2 rounded-xl bg-slate-200 hover:bg-slate-300 active:scale-95 text-slate-900 font-black text-lg"
+          >
+            리셋
+          </button>
+        </div>
+      </div>
+
+      <!-- 오른쪽 아래: 모둠 점수판 (1~6모둠) -->
+      <div class="board-card p-3.5 flex-1 min-h-0 flex flex-col bg-orange-50/50 border-orange-200">
+        <div class="flex items-center justify-between mb-2 shrink-0">
+          <h2 class="font-display text-2xl text-orange-950">🏆 모둠 점수판</h2>
+          <span class="text-xs font-bold text-slate-500">이름 클릭 수정</span>
+        </div>
+        <div id="groupsGrid" class="flex-1 grid grid-cols-2 gap-2 min-h-0">
+          <!-- JS 렌더링 (6모둠) -->
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 탭 2: 자리 바꾸기 -->
+  <section id="seatingView" class="hidden flex-1 min-h-0 flex flex-col gap-3">
+    <div class="board-card p-4 flex flex-wrap items-center justify-between gap-3 shrink-0">
+      <div class="flex flex-wrap items-center gap-3">
+        <label class="flex items-center gap-1.5 font-bold text-slate-800">
+          <span>전체 인원</span>
+          <input
+            id="studentCountInput"
+            type="number"
+            min="1"
+            max="60"
+            value="11"
+            onchange="handleSeatingConfigChange()"
+            class="w-20 px-2.5 py-1.5 rounded-xl border-2 border-slate-300 font-black text-lg text-center bg-white"
+          />
+          <span>명</span>
+        </label>
+
+        <label class="flex items-center gap-1.5 font-bold text-slate-800">
+          <span>가로 줄 수</span>
+          <input
+            id="rowCountInput"
+            type="number"
+            min="1"
+            max="12"
+            value="2"
+            onchange="handleSeatingConfigChange()"
+            class="w-20 px-2.5 py-1.5 rounded-xl border-2 border-slate-300 font-black text-lg text-center bg-white"
+          />
+          <span>줄 (가로 6자리·둘씩 짝)</span>
+        </label>
+
+        <div class="flex items-center gap-1.5 font-bold text-slate-800">
+          <span>서로 떨어뜨릴 번호</span>
+          <input
+            id="apartNumA"
+            type="number"
+            min="1"
+            max="60"
+            placeholder="번호1"
+            onchange="saveApartNumbers()"
+            class="w-20 px-2 py-1.5 rounded-xl border-2 border-rose-200 font-black text-base text-center bg-white"
+          />
+          <span>&</span>
+          <input
+            id="apartNumB"
+            type="number"
+            min="1"
+            max="60"
+            placeholder="번호2"
+            onchange="saveApartNumbers()"
+            class="w-20 px-2 py-1.5 rounded-xl border-2 border-rose-200 font-black text-base text-center bg-white"
+          />
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="apartStatusBadge" class="text-sm font-bold px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-900">
+          조건 적용 준비됨
+        </span>
+        <button
+          type="button"
+          onclick="shuffleSeatsAction()"
+          class="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-500 active:scale-95 text-slate-900 font-black text-lg shadow"
+        >
+          🎲 자리 섞기!
+        </button>
+      </div>
+    </div>
+
+    <div class="board-card p-5 flex-1 min-h-0 flex flex-col items-center justify-between overflow-y-auto">
+      <!-- 위쪽 칠판 -->
+      <div class="w-full max-w-4xl py-3 px-6 rounded-2xl bg-emerald-800 border-4 border-amber-700 text-white text-center font-display text-2xl lg:text-3xl shadow-md shrink-0">
+        칠 판 (앞쪽)
+      </div>
+
+      <!-- 교실 책상 배치 영역 -->
+      <div id="seatingGrid" class="w-full max-w-5xl my-auto py-4 flex flex-col gap-4">
+        <!-- JS 렌더링 -->
+      </div>
+
+      <div class="text-sm font-bold text-slate-500 shrink-0">
+        * 빈자리는 항상 맨 뒤 행의 맨 오른쪽에 고정됩니다. (기본 앞줄 6명, 뒷줄 5명 + 빈자리 1칸)
+      </div>
+    </div>
+  </section>
+
+  <!-- 탭 3: 번호 뽑기 & 학급 역할 목록 -->
+  <section id="toolsView" class="hidden flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-2 gap-3">
+    <!-- 번호 뽑기 -->
+    <div class="board-card p-5 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-display text-2xl text-slate-900">🎯 발표 번호 뽑기</h2>
+          <button
+            type="button"
+            onclick="resetDrawnNumbers()"
+            class="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-sm"
+          >
+            뽑힌 번호 초기화
+          </button>
+        </div>
+        <p class="text-sm font-bold text-slate-600 mb-4">
+          전체 인원(<span id="drawTotalCountLabel">11</span>명) 중 중복 없이 번호를 뽑습니다.
+        </p>
+
+        <div class="bg-amber-50 border-2 border-amber-300 rounded-3xl p-6 text-center my-4">
+          <div class="text-sm font-bold text-amber-900 mb-1">이번에 뽑힌 번호</div>
+          <div id="currentDrawnNumber" class="font-display text-6xl lg:text-7xl text-amber-600">
+            -
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <button
+          type="button"
+          onclick="drawNextNumber()"
+          class="w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-black text-xl shadow-md mb-4"
+        >
+          번호 뽑기!
+        </button>
+
+        <div>
+          <div class="text-sm font-black text-slate-700 mb-2">뽑힌 번호 기록</div>
+          <div id="drawnHistoryList" class="flex flex-wrap gap-2 min-h-[44px]">
+            <!-- JS 렌더링 -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 학급 역할 목록 -->
+    <div class="board-card p-5 flex flex-col min-h-0">
+      <div class="flex items-center justify-between mb-3 shrink-0">
+        <h2 class="font-display text-2xl text-slate-900">📌 우리 반 역할 목록</h2>
+        <span class="text-xs font-bold text-slate-500">번호와 역할로 관리</span>
+      </div>
+
+      <form onsubmit="handleAddRole(event)" class="flex flex-wrap gap-2 mb-3 shrink-0">
+        <input
+          id="roleTitleInput"
+          type="text"
+          placeholder="역할 이름 (예: 칠판 지우개)"
+          class="flex-1 min-w-[160px] px-3.5 py-2 rounded-xl border-2 border-slate-300 font-bold text-base bg-white"
+        />
+        <input
+          id="roleNumberInput"
+          type="number"
+          min="1"
+          max="60"
+          placeholder="번호"
+          class="w-24 px-3 py-2 rounded-xl border-2 border-slate-300 font-black text-base text-center bg-white"
+        />
+        <button
+          type="submit"
+          class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-base shadow"
+        >
+          추가
+        </button>
+      </form>
+
+      <div id="rolesList" class="flex-1 overflow-y-auto space-y-2 pr-1">
+        <!-- JS 렌더링 -->
+      </div>
+    </div>
+  </section>
+
+  <!-- 교사 2분 컷 입력/수정 모달 -->
+  <div id="editModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="board-card w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden bg-white">
+      <div class="px-6 py-4 bg-blue-600 text-white flex items-center justify-between shrink-0">
+        <h2 class="font-display text-2xl">✏️ 아침 보드 내용 입력/수정</h2>
+        <button type="button" onclick="closeEditModal()" class="px-3 py-1 rounded-lg bg-blue-700 hover:bg-blue-800 font-bold">
+          닫기 ✕
+        </button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-5">
+        <div>
+          <label class="block font-black text-slate-800 mb-1.5">📢 선생님 한 줄 알림</label>
+          <input
+            id="modalNoticeInput"
+            type="text"
+            class="w-full px-4 py-2.5 rounded-xl border-2 border-slate-300 font-bold text-lg"
+            placeholder="오늘의 한 줄 알림을 입력하세요"
+          />
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block font-black text-emerald-900 mb-1.5">🎒 오늘의 준비물 (줄바꿈으로 구분)</label>
+            <textarea
+              id="modalSuppliesInput"
+              rows="4"
+              class="w-full px-3.5 py-2.5 rounded-xl border-2 border-emerald-200 font-bold text-base"
+              placeholder="예:&#10;연필, 지우개&#10;국어 교과서"
+            ></textarea>
+          </div>
+          <div>
+            <label class="block font-black text-rose-900 mb-1.5">✏️ 오늘의 숙제 (줄바꿈으로 구분)</label>
+            <textarea
+              id="modalHomeworkInput"
+              rows="4"
+              class="w-full px-3.5 py-2.5 rounded-xl border-2 border-rose-200 font-bold text-base"
+              placeholder="예:&#10;수학익힘책 24~25쪽&#10;독서록 1쪽 쓰기"
+            ></textarea>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-black text-slate-800 mb-2">📅 오늘의 시간표 (1교시 ~ 6교시)</label>
+          <div id="modalTimetableInputs" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            <!-- JS 렌더링 -->
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-4 bg-slate-100 flex items-center justify-end gap-2 shrink-0 border-t">
+        <button
+          type="button"
+          onclick="closeEditModal()"
+          class="px-4 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold"
+        >
+          취소
+        </button>
+        <button
+          type="button"
+          onclick="saveEditModal()"
+          class="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-lg shadow"
+        >
+          저장하기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 저장소 키 및 기본 데이터 정의
+    // =========================================================================
+    const STORAGE_KEYS = {
+      BOARD: 'morningBoard_boardData_v1',
+      GROUPS: 'morningBoard_groupsData_v1',
+      STUDENT_COUNT: 'morningBoard_studentCount_v1',
+      ROW_COUNT: 'morningBoard_rowCount_v1',
+      APART_NUMS: 'morningBoard_apartNums_v1',
+      SEATS: 'morningBoard_seatsData_v1',
+      DRAWN: 'morningBoard_drawnNumbers_v1',
+      ROLES: 'morningBoard_rolesList_v1'
+    };
+
+    const DEFAULT_BOARD = {
+      notice: '바른 자세로 앉아 아침 독서를 시작해요!',
+      supplies: ['연필 3자루, 지우개', '국어 활동책', '실내화'],
+      homework: ['수학익힘책 30~31쪽', '일기 쓰기'],
+      timetable: ['국어', '수학', '즐거운생활', '안전생활', '창체', '독서']
+    };
+
+    const DEFAULT_GROUPS = [
+      { id: 1, name: '1모둠', score: 0 },
+      { id: 2, name: '2모둠', score: 0 },
+      { id: 3, name: '3모둠', score: 0 },
+      { id: 4, name: '4모둠', score: 0 },
+      { id: 5, name: '5모둠', score: 0 },
+      { id: 6, name: '6모둠', score: 0 }
+    ];
+
+    const DEFAULT_ROLES = [
+      { id: 'r1', title: '칠판 지우개', number: 1 },
+      { id: 'r2', title: '우유 급식 도우미', number: 2 },
+      { id: 'r3', title: '정리정돈 대장', number: 3 }
+    ];
+
+    let boardData = loadJSON(STORAGE_KEYS.BOARD, DEFAULT_BOARD);
+    let groupsData = loadJSON(STORAGE_KEYS.GROUPS, DEFAULT_GROUPS);
+    let studentCount = loadNumber(STORAGE_KEYS.STUDENT_COUNT, 11, 1, 60);
+    let rowCount = loadNumber(STORAGE_KEYS.ROW_COUNT, 2, 1, 12);
+    let apartNums = loadJSON(STORAGE_KEYS.APART_NUMS, { a: null, b: null });
+    let drawnNumbers = loadJSON(STORAGE_KEYS.DRAWN, []);
+    let rolesList = loadJSON(STORAGE_KEYS.ROLES, DEFAULT_ROLES);
+
+    // 가로 6자리 고정 (2명씩 3짝)
+    const SEATS_PER_ROW = 6;
+
+    // 타이머 상태
+    let timerTotalSec = 300;
+    let timerRemainingSec = 300;
+    let timerRunning = false;
+    let timerIntervalId = null;
+    let audioCtx = null;
+
+    function loadJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return structuredClone(fallback);
+        return JSON.parse(raw);
+      } catch (err) {
+        console.error('Failed to load JSON from localStorage:', key, err);
+        return structuredClone(fallback);
+      }
+    }
+
+    function loadNumber(key, fallback, min, max) {
+      try {
+        const raw = localStorage.getItem(key);
+        const parsed = parseInt(raw, 10);
+        if (Number.isNaN(parsed)) return fallback;
+        return Math.min(max, Math.max(min, parsed));
+      } catch (_) {
+        return fallback;
+      }
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('statusToast');
+      toast.textContent = message;
+      toast.classList.remove('hidden');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2000);
+    }
+
+    // =========================================================================
+    // 2. Web Audio API 효과음 생성 (외부 파일 없음)
+    // =========================================================================
+    function getAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playScoreSound() {
+      try {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99]; // C5, E5, G5
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.07);
+          gain.gain.setValueAtTime(0.16, now + idx * 0.07);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.22);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.07);
+          osc.stop(now + idx * 0.07 + 0.24);
+        });
+      } catch (e) {
+        console.warn('Audio play error:', e);
+      }
+    }
+
+    function playTimerEndSound() {
+      try {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const melody = [783.99, 659.25, 783.99, 1046.5];
+        melody.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.18);
+          gain.gain.setValueAtTime(0.22, now + idx * 0.18);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.18 + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.18);
+          osc.stop(now + idx * 0.18 + 0.38);
+        });
+      } catch (e) {
+        console.warn('Timer audio error:', e);
+      }
+    }
+
+    // =========================================================================
+    // 3. 날짜/시계 및 아침 보드 렌더링
+    // =========================================================================
+    function updateDateAndClock() {
+      const now = new Date();
+      const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
+      const year = now.getFullYear();
+      const month = now.getMonth() + 1;
+      const day = now.getDate();
+      const weekday = weekdays[now.getDay()];
+
+      document.getElementById('todayDateText').textContent =
+        `${year}년 ${month}월 ${day}일 (${weekday})`;
+
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const ss = String(now.getSeconds()).padStart(2, '0');
+      document.getElementById('liveClockText').textContent = `${hh}:${mm}:${ss}`;
+    }
+
+    function renderBoard() {
+      document.getElementById('noticeBannerText').textContent =
+        boardData.notice || '오늘도 즐거운 하루 보내요!';
+
+      // 시간표 렌더링
+      const timetableEl = document.getElementById('timetableList');
+      timetableEl.innerHTML = '';
+      for (let i = 0; i < 6; i++) {
+        const subject = boardData.timetable[i] || '';
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.onclick = () => openEditModal('timetable');
+        item.className =
+          'flex items-center justify-between px-4 py-2 rounded-2xl bg-slate-50 hover:bg-sky-100 border border-slate-200 transition text-left';
+        item.innerHTML = `
+          <span class="font-black text-base lg:text-lg text-sky-800">${i + 1}교시</span>
+          <span class="font-display text-xl lg:text-2xl text-slate-900">${escapeHTML(subject || '-')}</span>
+        `;
+        timetableEl.appendChild(item);
+      }
+
+      // 준비물 렌더링
+      const suppliesEl = document.getElementById('suppliesList');
+      suppliesEl.innerHTML = '';
+      (boardData.supplies || []).forEach((line) => {
+        if (!line.trim()) return;
+        const li = document.createElement('li');
+        li.className = 'flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-white border border-emerald-200 font-bold text-lg lg:text-xl text-slate-900';
+        li.innerHTML = `<span class="text-emerald-600 font-black">•</span><span>${escapeHTML(line)}</span>`;
+        suppliesEl.appendChild(li);
+      });
+
+      // 숙제 렌더링
+      const homeworkEl = document.getElementById('homeworkList');
+      homeworkEl.innerHTML = '';
+      (boardData.homework || []).forEach((line) => {
+        if (!line.trim()) return;
+        const li = document.createElement('li');
+        li.className = 'flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-white border border-rose-200 font-bold text-lg lg:text-xl text-slate-900';
+        li.innerHTML = `<span class="text-rose-600 font-black">★</span><span>${escapeHTML(line)}</span>`;
+        homeworkEl.appendChild(li);
+      });
+
+      renderGroups();
+    }
+
+    function renderGroups() {
+      const grid = document.getElementById('groupsGrid');
+      grid.innerHTML = '';
+
+      groupsData.forEach((group, idx) => {
+        const card = document.createElement('div');
+        card.className =
+          'flex flex-col justify-between p-2.5 rounded-2xl bg-white border-2 border-orange-200 shadow-2xs';
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-1">
+            <button
+              type="button"
+              onclick="renameGroup(${idx})"
+              class="font-display text-lg lg:text-xl text-orange-950 hover:text-orange-600 truncate text-left"
+              title="클릭해서 모둠 이름 수정"
+            >
+              ${escapeHTML(group.name)}
+            </button>
+          </div>
+          <div class="flex items-center justify-between gap-1 mt-1">
+            <button
+              type="button"
+              onclick="changeGroupScore(${idx}, -1, event)"
+              class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-90 font-black text-xl text-slate-700"
+            >
+              -1
+            </button>
+            <span id="groupScore-${idx}" class="font-display text-3xl lg:text-4xl text-slate-900 px-1">
+              ${group.score}
+            </span>
+            <button
+              type="button"
+              onclick="changeGroupScore(${idx}, 1, event)"
+              class="w-9 h-9 rounded-xl bg-amber-400 hover:bg-amber-500 active:scale-90 font-black text-xl text-slate-900 shadow-xs"
+            >
+              +1
+            </button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function renameGroup(idx) {
+      const current = groupsData[idx];
+      if (!current) return;
+      const nextName = prompt('새 모둠 이름을 입력하세요:', current.name);
+      if (nextName && nextName.trim()) {
+        groupsData[idx].name = nextName.trim().slice(0, 12);
+        localStorage.setItem(STORAGE_KEYS.GROUPS, JSON.stringify(groupsData));
+        renderGroups();
+      }
+    }
+
+    function changeGroupScore(idx, delta, event) {
+      const group = groupsData[idx];
+      if (!group) return;
+      group.score += delta;
+      localStorage.setItem(STORAGE_KEYS.GROUPS, JSON.stringify(groupsData));
+
+      const scoreEl = document.getElementById(`groupScore-${idx}`);
+      if (scoreEl) {
+        scoreEl.textContent = group.score;
+        scoreEl.classList.remove('score-pop');
+        void scoreEl.offsetWidth;
+        scoreEl.classList.add('score-pop');
+      }
+
+      if (delta > 0) {
+        playScoreSound();
+        spawnRewardParticles(event);
+      }
+    }
+
+    function spawnRewardParticles(event) {
+      const x = event && event.clientX ? event.clientX : window.innerWidth * 0.75;
+      const y = event && event.clientY ? event.clientY : window.innerHeight * 0.7;
+      const emojis = ['⭐', '💖', '🎉', '✨'];
+
+      for (let i = 0; i < 5; i++) {
+        const el = document.createElement('div');
+        el.className = 'reward-particle';
+        el.textContent = emojis[i % emojis.length];
+        el.style.left = `${x}px`;
+        el.style.top = `${y}px`;
+        el.style.setProperty('--dx', `${(i - 2) * 28}px`);
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 900);
+      }
+    }
+
+    // =========================================================================
+    // 4. 수업 타이머 로직
+    // =========================================================================
+    function updateTimerUI() {
+      const mins = String(Math.floor(timerRemainingSec / 60)).padStart(2, '0');
+      const secs = String(timerRemainingSec % 60).padStart(2, '0');
+      document.getElementById('timerDisplay').textContent = `${mins}:${secs}`;
+
+      const ratio = timerTotalSec > 0 ? Math.max(0, (timerRemainingSec / timerTotalSec) * 100) : 0;
+      document.getElementById('timerProgressBar').style.width = `${ratio}%`;
+
+      const toggleBtn = document.getElementById('timerToggleBtn');
+      const statusLabel = document.getElementById('timerStatusLabel');
+
+      if (timerRunning) {
+        toggleBtn.textContent = '일시정지';
+        statusLabel.textContent = '진행 중';
+      } else {
+        toggleBtn.textContent = '시작';
+        statusLabel.textContent = timerRemainingSec === 0 ? '시간 종료!' : '대기 중';
+      }
+    }
+
+    function setTimerPreset(seconds) {
+      stopTimerInterval();
+      timerRunning = false;
+      timerTotalSec = seconds;
+      timerRemainingSec = seconds;
+      document.getElementById('timerCard').classList.remove('timer-alarm-active');
+      updateTimerUI();
+    }
+
+    function toggleTimer() {
+      getAudioContext();
+      const card = document.getElementById('timerCard');
+      card.classList.remove('timer-alarm-active');
+
+      if (timerRunning) {
+        stopTimerInterval();
+        timerRunning = false;
+        updateTimerUI();
+        return;
+      }
+
+      if (timerRemainingSec <= 0) {
+        timerRemainingSec = timerTotalSec || 60;
+      }
+
+      timerRunning = true;
+      updateTimerUI();
+
+      timerIntervalId = setInterval(() => {
+        if (timerRemainingSec > 0) {
+          timerRemainingSec -= 1;
+          updateTimerUI();
+        }
+
+        if (timerRemainingSec <= 0) {
+          stopTimerInterval();
+          timerRunning = false;
+          updateTimerUI();
+          card.classList.add('timer-alarm-active');
+          playTimerEndSound();
+          showToast('⏰ 타이머 시간이 끝났어요!');
+        }
+      }, 1000);
+    }
+
+    function resetTimer() {
+      stopTimerInterval();
+      timerRunning = false;
+      timerRemainingSec = timerTotalSec;
+      document.getElementById('timerCard').classList.remove('timer-alarm-active');
+      updateTimerUI();
+    }
+
+    function stopTimerInterval() {
+      if (timerIntervalId) {
+        clearInterval(timerIntervalId);
+        timerIntervalId = null;
+      }
+    }
+
+    // =========================================================================
+    // 5. 교사 2분 컷 입력/수정 모달
+    // =========================================================================
+    function openEditModal() {
+      document.getElementById('modalNoticeInput').value = boardData.notice || '';
+      document.getElementById('modalSuppliesInput').value = (boardData.supplies || []).join('\n');
+      document.getElementById('modalHomeworkInput').value = (boardData.homework || []).join('\n');
+
+      const timetableContainer = document.getElementById('modalTimetableInputs');
+      timetableContainer.innerHTML = '';
+      for (let i = 0; i < 6; i++) {
+        const wrap = document.createElement('div');
+        wrap.innerHTML = `
+          <label class="block text-xs font-black text-slate-600 mb-1">${i + 1}교시</label>
+          <input
+            type="text"
+            data-period="${i}"
+            value="${escapeAttr(boardData.timetable[i] || '')}"
+            class="w-full px-3 py-2 rounded-xl border-2 border-slate-200 font-bold text-base"
+          />
+        `;
+        timetableContainer.appendChild(wrap);
+      }
+
+      document.getElementById('editModal').classList.remove('hidden');
+    }
+
+    function closeEditModal() {
+      document.getElementById('editModal').classList.add('hidden');
+    }
+
+    function saveEditModal() {
+      const notice = document.getElementById('modalNoticeInput').value.trim();
+      const supplies = document
+        .getElementById('modalSuppliesInput')
+        .value.split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const homework = document
+        .getElementById('modalHomeworkInput')
+        .value.split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      const periodInputs = document.querySelectorAll('#modalTimetableInputs input[data-period]');
+      const timetable = Array.from({ length: 6 }, (_, i) => {
+        const el = periodInputs[i];
+        return el ? el.value.trim() : '';
+      });
+
+      boardData = {
+        notice: notice || DEFAULT_BOARD.notice,
+        supplies,
+        homework,
+        timetable
+      };
+
+      localStorage.setItem(STORAGE_KEYS.BOARD, JSON.stringify(boardData));
+      renderBoard();
+      closeEditModal();
+      showToast('아침 보드 내용이 저장되었습니다!');
+    }
+
+    function resetTodayBoard() {
+      boardData = structuredClone(DEFAULT_BOARD);
+      groupsData = structuredClone(DEFAULT_GROUPS);
+      localStorage.setItem(STORAGE_KEYS.BOARD, JSON.stringify(boardData));
+      localStorage.setItem(STORAGE_KEYS.GROUPS, JSON.stringify(groupsData));
+      renderBoard();
+      showToast('오늘 보드와 모둠 점수를 기본값으로 초기화했습니다.');
+    }
+
+    function resetAllStoredData() {
+      Object.values(STORAGE_KEYS).forEach((key) => {
+        try {
+          localStorage.removeItem(key);
+        } catch (_) {}
+      });
+
+      boardData = structuredClone(DEFAULT_BOARD);
+      groupsData = structuredClone(DEFAULT_GROUPS);
+      studentCount = 11;
+      rowCount = 2;
+      apartNums = { a: null, b: null };
+      drawnNumbers = [];
+      rolesList = structuredClone(DEFAULT_ROLES);
+
+      document.getElementById('studentCountInput').value = studentCount;
+      document.getElementById('rowCountInput').value = rowCount;
+      document.getElementById('apartNumA').value = '';
+      document.getElementById('apartNumB').value = '';
+
+      const seats = buildDefaultFixedEmptySeats(studentCount, rowCount);
+      localStorage.setItem(STORAGE_KEYS.SEATS, JSON.stringify(seats));
+
+      renderBoard();
+      renderSeating(seats, true);
+      renderDrawAndRoles();
+      showToast('모든 저장 데이터가 초기화되었습니다.');
+    }
+
+    // =========================================================================
+    // 6. 자리 바꾸기 (가로 6자리 · 둘씩 3짝 · 빈자리 맨 뒤 맨 오른쪽 고정)
+    // =========================================================================
+    function buildDefaultFixedEmptySeats(totalStudents, rows) {
+      const safeRows = Math.max(1, rows);
+      const totalSlots = safeRows * SEATS_PER_ROW;
+      const validCount = Math.min(totalStudents, totalSlots);
+
+      // 빈자리를 제외한 앞쪽 슬롯에 1~validCount 번호 배치, 마지막 슬롯은 항상 null(빈자리 고정)
+      const grid = Array(totalSlots).fill(null);
+      let num = 1;
+      for (let i = 0; i < totalSlots - 1; i++) {
+        if (num <= validCount) {
+          grid[i] = num++;
+        }
+      }
+      return grid;
+    }
+
+    function areAdjacentInGrid(grid, idxA, idxB, cols) {
+      if (idxA < 0 || idxB < 0) return false;
+      const rA = Math.floor(idxA / cols);
+      const cA = idxA % cols;
+      const rB = Math.floor(idxB / cols);
+      const cB = idxB % cols;
+      return Math.abs(rA - rB) <= 1 && Math.abs(cA - cB) <= 1;
+    }
+
+    function generateShuffledSeats(totalStudents, rows, numA, numB) {
+      const safeRows = Math.max(1, rows);
+      const totalSlots = safeRows * SEATS_PER_ROW;
+      const assignableCount = Math.min(totalStudents, totalSlots - 1);
+
+      const students = [];
+      for (let i = 1; i <= assignableCount; i++) {
+        students.push(i);
+      }
+
+      const hasConstraint =
+        Number.isInteger(numA) &&
+        Number.isInteger(numB) &&
+        numA !== numB &&
+        students.includes(numA) &&
+        students.includes(numB);
+
+      let bestSeats = Array(totalSlots).fill(null);
+      let satisfied = true;
+
+      for (let attempt = 0; attempt < 300; attempt++) {
+        const pool = [...students];
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+
+        const candidate = Array(totalSlots).fill(null);
+        for (let idx = 0; idx < pool.length; idx++) {
+          candidate[idx] = pool[idx];
+        }
+        // 맨 뒤 행 맨 오른쪽(totalSlots - 1)은 빈자리로 고정
+        candidate[totalSlots - 1] = null;
+
+        bestSeats = candidate;
+
+        if (!hasConstraint) {
+          satisfied = true;
+          break;
+        }
+
+        const posA = candidate.indexOf(numA);
+        const posB = candidate.indexOf(numB);
+        if (!areAdjacentInGrid(candidate, posA, posB, SEATS_PER_ROW)) {
+          satisfied = true;
+          break;
+        } else {
+          satisfied = false;
+        }
+      }
+
+      return { seats: bestSeats, satisfied, hasConstraint };
+    }
+
+    function handleSeatingConfigChange() {
+      const sInput = document.getElementById('studentCountInput');
+      const rInput = document.getElementById('rowCountInput');
+      studentCount = Math.min(60, Math.max(1, parseInt(sInput.value, 10) || 11));
+      rowCount = Math.min(12, Math.max(1, parseInt(rInput.value, 10) || 2));
+      sInput.value = studentCount;
+      rInput.value = rowCount;
+
+      localStorage.setItem(STORAGE_KEYS.STUDENT_COUNT, String(studentCount));
+      localStorage.setItem(STORAGE_KEYS.ROW_COUNT, String(rowCount));
+
+      const seats = buildDefaultFixedEmptySeats(studentCount, rowCount);
+      localStorage.setItem(STORAGE_KEYS.SEATS, JSON.stringify(seats));
+      renderSeating(seats, true);
+      document.getElementById('drawTotalCountLabel').textContent = String(studentCount);
+    }
+
+    function saveApartNumbers() {
+      const rawA = parseInt(document.getElementById('apartNumA').value, 10);
+      const rawB = parseInt(document.getElementById('apartNumB').value, 10);
+      apartNums = {
+        a: Number.isNaN(rawA) ? null : rawA,
+        b: Number.isNaN(rawB) ? null : rawB
+      };
+      localStorage.setItem(STORAGE_KEYS.APART_NUMS, JSON.stringify(apartNums));
+    }
+
+    function shuffleSeatsAction() {
+      saveApartNumbers();
+      const { seats, satisfied, hasConstraint } = generateShuffledSeats(
+        studentCount,
+        rowCount,
+        apartNums.a,
+        apartNums.b
+      );
+      localStorage.setItem(STORAGE_KEYS.SEATS, JSON.stringify(seats));
+      renderSeating(seats, satisfied, hasConstraint);
+      showToast('자리가 섞였습니다!');
+    }
+
+    function loadSeatingState() {
+      const totalSlots = Math.max(1, rowCount) * SEATS_PER_ROW;
+      const saved = loadJSON(STORAGE_KEYS.SEATS, null);
+      if (Array.isArray(saved) && saved.length === totalSlots) {
+        return { seats: saved, satisfied: true, hasConstraint: false };
+      }
+      const initial = buildDefaultFixedEmptySeats(studentCount, rowCount);
+      localStorage.setItem(STORAGE_KEYS.SEATS, JSON.stringify(initial));
+      return { seats: initial, satisfied: true, hasConstraint: false };
+    }
+
+    function renderSeating(seatsData, satisfied = true, hasConstraint = false) {
+      const state = seatsData ? { seats: seatsData, satisfied, hasConstraint } : loadSeatingState();
+      const { seats } = state;
+
+      const badge = document.getElementById('apartStatusBadge');
+      if (hasConstraint && !satisfied) {
+        badge.textContent = '인접 조건 완전 분리 어려움 (최적 배치 표시)';
+        badge.className = 'text-sm font-bold px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900';
+      } else if (hasConstraint) {
+        badge.textContent = `${apartNums.a}번·${apartNums.b}번 떨어뜨려 배치 완료`;
+        badge.className = 'text-sm font-bold px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-900';
+      } else {
+        badge.textContent = '가로 6자리 (둘씩 3짝)';
+        badge.className = 'text-sm font-bold px-3 py-1.5 rounded-xl bg-sky-100 text-sky-900';
+      }
+
+      const container = document.getElementById('seatingGrid');
+      container.innerHTML = '';
+
+      for (let r = 0; r < rowCount; r++) {
+        const rowDiv = document.createElement('div');
+        rowDiv.className = 'grid grid-cols-6 gap-2 lg:gap-3';
+
+        for (let c = 0; c < SEATS_PER_ROW; c++) {
+          const idx = r * SEATS_PER_ROW + c;
+          const num = seats[idx];
+          const isPairGap = c === 1 || c === 3;
+          const desk = document.createElement('div');
+
+          if (num === null || num === undefined) {
+            desk.className = `h-20 lg:h-24 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-100/80 flex items-center justify-center font-bold text-slate-400 ${
+              isPairGap ? 'mr-2 lg:mr-4' : ''
+            }`;
+            desk.textContent = '빈자리';
+          } else {
+            const isHighlighted = num === apartNums.a || num === apartNums.b;
+            desk.className = `h-20 lg:h-24 rounded-2xl border-2 flex flex-col items-center justify-center shadow-xs transition ${
+              isHighlighted
+                ? 'bg-rose-50 border-rose-400 text-rose-900'
+                : 'bg-amber-50 border-amber-300 text-slate-900'
+            } ${isPairGap ? 'mr-2 lg:mr-4' : ''}`;
+            desk.innerHTML = `
+              <span class="text-xs font-bold text-slate-500">${r + 1}줄</span>
+              <span class="font-display text-3xl lg:text-4xl">${num}번</span>
+            `;
+          }
+          rowDiv.appendChild(desk);
+        }
+
+        container.appendChild(rowDiv);
+      }
+    }
+
+    // =========================================================================
+    // 7. 번호 뽑기 & 역할 목록
+    // =========================================================================
+    function drawNextNumber() {
+      const available = [];
+      for (let i = 1; i <= studentCount; i++) {
+        if (!drawnNumbers.includes(i)) {
+          available.push(i);
+        }
+      }
+
+      if (available.length === 0) {
+        showToast('모든 번호를 다 뽑았어요! 초기화 버튼을 눌러주세요.');
+        return;
+      }
+
+      const picked = available[Math.floor(Math.random() * available.length)];
+      drawnNumbers.push(picked);
+      localStorage.setItem(STORAGE_KEYS.DRAWN, JSON.stringify(drawnNumbers));
+      playScoreSound();
+      renderDrawAndRoles(picked);
+    }
+
+    function resetDrawnNumbers() {
+      drawnNumbers = [];
+      localStorage.setItem(STORAGE_KEYS.DRAWN, JSON.stringify(drawnNumbers));
+      renderDrawAndRoles(null);
+      showToast('뽑힌 번호 기록을 초기화했습니다.');
+    }
+
+    function handleAddRole(event) {
+      event.preventDefault();
+      const titleEl = document.getElementById('roleTitleInput');
+      const numEl = document.getElementById('roleNumberInput');
+      const title = titleEl.value.trim();
+      const num = parseInt(numEl.value, 10);
+
+      if (!title || Number.isNaN(num) || num < 1) {
+        showToast('역할 이름과 번호를 올바르게 입력해 주세요.');
+        return;
+      }
+
+      rolesList.push({
+        id: `role_${Date.now()}`,
+        title,
+        number: num
+      });
+      localStorage.setItem(STORAGE_KEYS.ROLES, JSON.stringify(rolesList));
+      titleEl.value = '';
+      numEl.value = '';
+      renderDrawAndRoles();
+      showToast('역할이 추가되었습니다.');
+    }
+
+    function removeRole(id) {
+      rolesList = rolesList.filter((r) => r.id !== id);
+      localStorage.setItem(STORAGE_KEYS.ROLES, JSON.stringify(rolesList));
+      renderDrawAndRoles();
+    }
+
+    function renderDrawAndRoles(latestPicked = null) {
+      document.getElementById('drawTotalCountLabel').textContent = String(studentCount);
+      const currentEl = document.getElementById('currentDrawnNumber');
+      const displayNum =
+        latestPicked !== null
+          ? latestPicked
+          : drawnNumbers.length > 0
+          ? drawnNumbers[drawnNumbers.length - 1]
+          : '-';
+
+      currentEl.textContent = displayNum === '-' ? '-' : `${displayNum}번`;
+      if (latestPicked !== null) {
+        currentEl.classList.remove('draw-animate');
+        void currentEl.offsetWidth;
+        currentEl.classList.add('draw-animate');
+      }
+
+      const historyEl = document.getElementById('drawnHistoryList');
+      historyEl.innerHTML = '';
+      drawnNumbers.forEach((n) => {
+        const chip = document.createElement('span');
+        chip.className = 'px-3 py-1 rounded-xl bg-blue-100 text-blue-900 font-black text-base';
+        chip.textContent = `${n}번`;
+        historyEl.appendChild(chip);
+      });
+
+      const rolesEl = document.getElementById('rolesList');
+      rolesEl.innerHTML = '';
+      rolesList.forEach((role) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between px-4 py-2.5 rounded-2xl bg-slate-50 border border-slate-200';
+        row.innerHTML = `
+          <div class="flex items-center gap-3">
+            <span class="px-3 py-1 rounded-xl bg-emerald-100 text-emerald-900 font-black text-base">${role.number}번</span>
+            <span class="font-bold text-lg text-slate-900">${escapeHTML(role.title)}</span>
+          </div>
+          <button
+            type="button"
+            onclick="removeRole('${role.id}')"
+            class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold text-sm"
+          >
+            삭제
+          </button>
+        `;
+        rolesEl.appendChild(row);
+      });
+    }
+
+    // =========================================================================
+    // 8. 탭 전환 및 유틸리티
+    // =========================================================================
+    function switchTab(tabName) {
+      const views = {
+        board: document.getElementById('boardView'),
+        seating: document.getElementById('seatingView'),
+        tools: document.getElementById('toolsView')
+      };
+
+      const buttons = {
+        board: document.getElementById('tabBoardBtn'),
+        seating: document.getElementById('tabSeatingBtn'),
+        tools: document.getElementById('tabToolsBtn')
+      };
+
+      Object.keys(views).forEach((key) => {
+        const active = key === tabName;
+        views[key].classList.toggle('hidden', !active);
+        buttons[key].className = active
+          ? 'px-3.5 py-1.5 rounded-lg font-bold text-sm lg:text-base transition bg-amber-400 text-slate-900 shadow-sm'
+          : 'px-3.5 py-1.5 rounded-lg font-bold text-sm lg:text-base transition text-slate-700 hover:bg-white';
+      });
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return String(str).replace(/"/g, '&quot;');
+    }
+
+    // 초기 실행
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('studentCountInput').value = studentCount;
+      document.getElementById('rowCountInput').value = rowCount;
+      if (apartNums.a !== null) document.getElementById('apartNumA').value = apartNums.a;
+      if (apartNums.b !== null) document.getElementById('apartNumB').value = apartNums.b;
+
+      updateDateAndClock();
+      setInterval(updateDateAndClock, 1000);
+      updateTimerUI();
+
+      renderBoard();
+      renderSeating();
+      renderDrawAndRoles();
+    });
+  </script>
+</body>
+</html>
